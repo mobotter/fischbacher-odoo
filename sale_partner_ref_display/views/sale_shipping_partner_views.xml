@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Hide only the company prefix; preserve the standard delivery context. -->
+    <record id="view_order_form_shipping_partner_hide_company" model="ir.ui.view">
+        <field name="name">sale.order.form.shipping.partner.hide.company</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='partner_shipping_id']" position="attributes">
+                <attribute name="context">
+                    {
+                        'default_type': 'delivery',
+                        'show_address': False,
+                        'show_vat': False,
+                        'default_parent_id': partner_id,
+                        'partner_display_name_hide_company': True
+                    }
+                </attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

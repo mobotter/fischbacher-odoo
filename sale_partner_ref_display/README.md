@@ -2,98 +2,85 @@
 
 ## Übersicht
 
-Zeigt ref - name bei Kunden und default_code - name bei Produkten in Sales/Subs
+Kontextgesteuerte Kunden- und Produktanzeige in Verkauf und Abonnements.
 
-Das Modul erweitert primär den Verkaufsauftrag (sale.order) und die Produktauswahl in Sales und Subscriptions um eine kontextgesteuerte Anzeige von Referenzen.
+- Autor: Moritz Kern
+- Firma: Fischbacher GmbH + Co. KG
+- Technischer Name: `sale_partner_ref_display`
+- Version: `19.0.1.0.1`
+- Lizenz: LGPL-3
+- Abhängigkeiten: `sale`, `product`, `sale_subscription`
 
-## Funktionsumfang
+## Kundenanzeige
 
-### Kundenanzeige im Verkauf
+Das Feld `partner_id` zeigt bei gesetztem Kontext `show_ref_prefix=True`
+`ref - name - city` (Ort nur, wenn vorhanden). Ohne Referenz wird die
+Datensatz-ID verwendet. Die bestehende erweiterte Suche und die
+Kundendomäne bleiben unverändert.
 
-- Das Feld `partner_id` im Verkaufsauftrag zeigt den Kunden als "ref - name".
-- Falls keine `ref` vorhanden ist, wird "id - name" verwendet.
-- Die Suche nach Kunden unterstützt sowohl `ref` als auch `name`.
-- Bei rein numerischer Eingabe wird zusätzlich nach `id` gesucht.
-- Der Kontext-Flag `show_ref_prefix` steuert, ob diese Anzeige aktiviert ist.
+## Lieferadresse ohne übergeordneten Firmennamen
 
-### Produktanzeige in Sales und Subscriptions
+Die zusätzliche Ansicht `view_order_form_shipping_partner_hide_company`
+erbt `sale.view_order_form` und setzt ausschließlich am Feld
+`partner_shipping_id` den nativen Odoo-19-Kontextschlüssel
+`partner_display_name_hide_company=True`.
 
-- Produkte werden in Sales und Subscriptions als "default_code - name" angezeigt.
-- Die Produktsuche unterstützt sowohl Suche nach `default_code` als auch nach `name`.
-- Quick Create aus der Produktsuche ist blockiert.
-- Die Bezeichnung in Verkaufszeilen (`sale.order.line.name`) wird automatisch angepasst.
+Beispiel: Statt `Muster GmbH, Baustelle Nord` erscheint `Baustelle Nord`.
 
-## Technische Details
+Der Standardkontext für Lieferadressen bleibt erhalten:
 
-| Feld | Wert |
-|---|---|
-| Technischer Name | `sale_partner_ref_display` |
-| Version | `19.0.1.0.0` |
-| Kategorie | `Sales` |
-| Author | `Moritz Kern` |
-| Lizenz | `LGPL-3` |
-| Abhängigkeiten | `sale, product, sale_subscription` |
+```python
+{
+    'default_type': 'delivery',
+    'show_address': False,
+    'show_vat': False,
+    'default_parent_id': partner_id,
+    'partner_display_name_hide_company': True,
+}
+```
 
-## Enthaltene Modelle
+Die Änderung betrifft die Feldanzeige und die Many2one-Auswahlnamen.
+Sie verändert weder `name` noch `parent_id`, weder die gespeicherte
+Lieferadresse noch die Zuordnung zum Kunden. Rechnungsadresse,
+Kundenanzeige und PDF-Berichte werden nicht angepasst.
+Die Standardbezeichnung für unbenannte Lieferkontakte bleibt erhalten.
+Es ist kein zusätzlicher Python-Override erforderlich.
 
-### `res_partner`
+## Produktanzeige
 
-Erweitert `display_name` und `name_search` von `res.partner`.
+- Anzeige als `default_code - name`.
+- Suche nach interner Referenz und Name.
+- Quick Create und „Erstellen und bearbeiten …“ in den angepassten
+  Verkaufs- und Abonnementpositionen deaktiviert.
+- Bestehende Anpassung der Positionsbezeichnung bleibt unverändert.
 
-Funktionen:
-- Anzeige als "ref - name" (oder "id - name" wenn keine ref)
-- Suche nach ref und name im Kunden-Search
-- Unterstützung von Search nach ID bei rein numerischer Eingabe
-- Kontext-Flag `show_ref_prefix` steuert die Anzeige
+## Dateien
 
-### `product_product`
+- `models/res_partner.py`: Kundenanzeige und erweiterte Suche.
+- `models/product_product.py`: Produktvariantenanzeige und Suche.
+- `models/product_template.py`: Produkttemplateanzeige und Suche.
+- `models/sale_order.py`: Anpassung der Verkaufspositionen.
+- `views/sale_order_views.xml`: bestehende Kunden- und Produktansichten.
+- `views/sale_shipping_partner_views.xml`: Lieferadresse ohne Firmenpräfix.
 
-Erweitert `display_name` und `name_search` von `product.product`.
+Das Manifest bindet derzeit keine JavaScript-Dateien ein.
 
-Funktionen:
-- Anzeige als "default_code - name"
-- Suche nach default_code und name
-- Blockiert Quick Create aus der Produktsuche (`forbid_quick_create_product`)
+## Installation und Aktualisierung
 
-### `product_template`
+1. Änderungen auf den Odoo-Server übernehmen.
+2. Das Modul `sale_partner_ref_display` aktualisieren, damit Odoo die neue
+   XML-Ansicht lädt. Ein bloßes Neuladen des Browsers reicht nicht aus.
+3. Das Angebotsformular neu öffnen.
 
-Erweitert `display_name` und `name_search` von `product.template`.
+## Manuelle Prüfung nach dem Upgrade
 
-Funktionen:
-- Anzeige als "default_code - name"
-- Suche nach default_code und name
+1. Einen Kunden mit einer benannten untergeordneten Lieferadresse öffnen.
+2. In einem Angebot diese Lieferadresse auswählen: Der übergeordnete
+   Firmenname darf im Feld und in den Auswahlnamen nicht vorangestellt sein.
+3. Speichern und erneut öffnen: Die Anzeige muss gleich bleiben.
+4. Einen Lieferkontakt ohne Namen prüfen: Odoos Standardbezeichnung
+   für den Adresstyp muss weiterhin sichtbar sein.
+5. Kunden- und Rechnungsadressfeld prüfen: deren Anzeige bleibt unverändert.
 
-### `sale_order_line`
-
-Erweitert `sale.order.line`.
-
-Funktionen:
-- Passt die Bezeichnung in Verkaufszeilen an ("default_code - name")
-- Übernimmt `_compute_product_id_change` und setzt `name` neu
-
-## Enthaltene Views
-
-### views/sale_order_views.xml
-
-Das Modul definiert folgende Views:
-
-- `view_order_form_partner_ref`: Sale Order Form - Partner mit `show_ref_prefix`
-- `view_order_form_product_display`: Sale Order Form - Produkt mit `forbid_quick_create`
-- `view_subscription_form_partner_ref`: Subscription Form - Partner mit `show_ref_prefix`
-- `view_subscription_form_product_display`: Subscription Form - Produkt mit `forbid_quick_create`
-
-## JavaScript
-
-- `static/src/js/partner_ref_widget.js`: Wird im Backend-Asset `web.assets_backend` eingebunden.
-
-## Installation
-
-1. Modul in den Addons-Pfad von Odoo legen.
-2. App-Liste aktualisieren.
-3. Modul installieren oder bei Änderungen upgraden.
-
-## Hinweise
-
-- Die Anzeige von "ref - name" bei Kunden ist kontextgesteuert und wird durch `show_ref_prefix=True` aktiviert.
-- Quick Create von Produkten aus der Suche ist in Sales und Subscriptions deaktiviert.
-- Die Produktbezeichnung in Verkaufszeilen wird automatisch auf "default_code - name" gesetzt.
+Ein Laufzeittest in der produktiven Odoo-Datenbank ist durch die
+Repository-Änderung allein nicht erfolgt.
